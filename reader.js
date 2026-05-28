@@ -25,6 +25,12 @@
   let progressFrame = 0;
   let resumedOnce = false;
 
+  // Proxy de imágenes: evita que el servidor de origen detecte el WebView
+  const proxyImg = (src) => {
+    if (!src) return src;
+    return 'https://wsrv.nl/?url=' + encodeURIComponent(src);
+  };
+
   const setStatus = (msg) => {
     if (!status) return;
     status.innerHTML = '<div class="box">' + msg + '</div>';
@@ -279,7 +285,7 @@
         img.height = intrinsicHeight;
       }
 
-      img.src = src;
+      img.src = proxyImg(src); // <-- proxy aplicado aquí
       img.className = 'chapter-img';
       img.loading = 'eager';
       img.decoding = 'async';
