@@ -25,9 +25,13 @@
   let progressFrame = 0;
   let resumedOnce = false;
 
-  // Proxy de imágenes: evita que el servidor de origen detecte el WebView
   const proxyImg = (src) => {
     if (!src) return src;
+    console.log('Proxying image URL:', src);
+    // URL ya proxiada por el backend — no re-envolver con wsrv.nl (wsrv.nl no puede alcanzar IPs locales)
+    if (backend && src.startsWith(backend)) return src;
+    // URL ya proxiada por wsrv.nl — no re-envolver
+    if (src.startsWith('https://wsrv.nl/')) return src;
     return 'https://wsrv.nl/?url=' + encodeURIComponent(src);
   };
 
