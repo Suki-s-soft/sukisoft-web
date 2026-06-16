@@ -25,14 +25,17 @@
   let progressFrame = 0;
   let resumedOnce = false;
 
+  // wsrv.nl serves from its global edge cache (faster than origin) and auto-negotiates
+  // WebP. Capping width to 1440 (>= QHD phone physical width, so no visible quality drop)
+  // shrinks oversized pages a lot; `we` avoids upscaling smaller images.
+  const WSRV_OPTS = '&w=1440&we';
   const proxyImg = (src) => {
     if (!src) return src;
-    console.log('Proxying image URL:', src);
     // URL ya proxiada por el backend — no re-envolver con wsrv.nl (wsrv.nl no puede alcanzar IPs locales)
     if (backend && src.startsWith(backend)) return src;
     // URL ya proxiada por wsrv.nl — no re-envolver
     if (src.startsWith('https://wsrv.nl/')) return src;
-    return 'https://wsrv.nl/?url=' + encodeURIComponent(src);
+    return 'https://wsrv.nl/?url=' + encodeURIComponent(src) + WSRV_OPTS;
   };
 
   const setStatus = (msg) => {
@@ -283,18 +286,28 @@
 
       frame.className = 'chapter-frame';
 
-      if (intrinsicWidth > 0 && intrinsicHeight > 0) {
+      const hasDims = intrinsicWidth > 0 && intrinsicHeight > 0;
+      if (hasDims) {
         frame.style.aspectRatio = intrinsicWidth + ' / ' + intrinsicHeight;
         img.width = intrinsicWidth;
         img.height = intrinsicHeight;
+      } else {
+        // Reserve vertical space so native lazy-loading spreads frames down the page
+        // (otherwise zero-height frames stack at the top and every image loads at once).
+        frame.style.minHeight = '85vh';
       }
 
+      // Load the first few pages immediately at high priority for a fast first paint;
+      // lazy-load the rest as the reader scrolls so they don't choke the network.
+      const eager = index < 3;
       img.src = proxyImg(src); // <-- proxy aplicado aquí
       img.className = 'chapter-img';
-      img.loading = 'eager';
+      img.loading = eager ? 'eager' : 'lazy';
       img.decoding = 'async';
+      img.setAttribute('fetchpriority', index < 2 ? 'high' : (eager ? 'auto' : 'low'));
       img.addEventListener('load', function () {
         img.classList.add('is-ready');
+        if (!hasDims) frame.style.minHeight = '';
       }, { once: true });
       img.dataset.index = String(index);
       img.dataset.page = String(Number(item && item.page) || index + 1);
